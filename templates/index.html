@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Finance Tracker</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>💰 Personal Finance Tracker</h1>
+  <p class="sub">Your money, at a glance — no cloud, no subscription.</p>
+</header>
+
+<main>
+  <section class="cards">
+    <div class="card income"><span>Total income</span><strong>₹{{ "{:,.2f}".format(summary.total_income) }}</strong></div>
+    <div class="card expense"><span>Total expense</span><strong>₹{{ "{:,.2f}".format(summary.total_expense) }}</strong></div>
+    <div class="card net"><span>Net savings</span><strong>₹{{ "{:,.2f}".format(summary.net) }}</strong></div>
+    <div class="card rate"><span>Savings rate</span><strong>{{ summary.savings_rate }}%</strong></div>
+    <div class="card"><span>Top spending</span><strong>{{ summary.top_category or "—" }}</strong><small>₹{{ "{:,.2f}".format(summary.top_category_amount) }}</small></div>
+    <div class="card"><span>Daily avg. expense</span><strong>₹{{ "{:,.2f}".format(summary.daily_avg_expense) }}</strong></div>
+  </section>
+
+  <section class="charts">
+    <figure><img src="{{ url_for('charts', filename=chart_files['income_vs_expense']) }}" alt="Income vs expense chart"><figcaption>Income vs expense by month</figcaption></figure>
+    <figure><img src="{{ url_for('charts', filename=chart_files['category']) }}" alt="Spending by category chart"><figcaption>Spending by category</figcaption></figure>
+    <figure><img src="{{ url_for('charts', filename=chart_files['budget_vs_actual']) }}" alt="Budget vs actual chart"><figcaption>Budget vs actual — {{ month }}</figcaption></figure>
+  </section>
+
+  <section class="two-col">
+    <div class="panel">
+      <h2>Monthly breakdown</h2>
+      <table>
+        <tr><th>Month</th><th>Income</th><th>Expense</th><th>Net</th><th>MoM expense</th></tr>
+        {% for row in monthly %}
+        <tr><td>{{ row.month }}</td><td>₹{{ "{:,.2f}".format(row.income) }}</td><td>₹{{ "{:,.2f}".format(row.expense) }}</td><td>₹{{ "{:,.2f}".format(row.net) }}</td><td>{{ "{:+.1f}%".format(row.mom_expense_pct) }}</td></tr>
+        {% endfor %}
+      </table>
+      <h2>Budgets — {{ month }}</h2>
+      {% if budgets %}
+      <table>
+        <tr><th>Category</th><th>Budget</th><th>Spent</th><th>Left</th><th>Status</th></tr>
+        {% for cat, st in budgets.items() %}
+        <tr class="{{ 'over' if st.overspent else '' }}"><td>{{ cat }}</td><td>₹{{ "{:,.2f}".format(st.budget) }}</td><td>₹{{ "{:,.2f}".format(st.spent) }}</td><td>₹{{ "{:,.2f}".format(st.remaining) }}</td><td>{{ st.pct_used }}% {{ "⚠ OVERSPENT" if st.overspent else "✓ on track" }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p>No budgets set for {{ month }} yet. Add one below.</p>
+      {% endif %}
+      <form action="{{ url_for('budget') }}" method="post" class="inline-form">
+        <input type="month" name="month" value="{{ month }}" required>
+        <input type="text" name="category" placeholder="Category" required>
+        <input type="number" name="amount" min="1" step="0.01" placeholder="Budget ₹" required>
+        <button type="submit">Set budget</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Add a transaction</h2>
+      <form action="{{ url_for('add') }}" method="post" class="add-form">
+        <label>Date <input type="date" name="date" value="2026-12-06" required></label>
+        <label>Type
+          <select name="type"><option value="expense">Expense</option><option value="income">Income</option></select>
+        </label>
+        <label>Category
+          <select name="category">
+            {% for cat in categories %}<option>{{ cat }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Amount (₹) <input type="number" name="amount" min="0.01" step="0.01" required></label>
+        <label>Note <input type="text" name="note" placeholder="Optional note"></label>
+        <button type="submit">Add transaction</button>
+      </form>
+
+      <h2>Recent transactions</h2>
+      <table>
+        <tr><th>Date</th><th>Type</th><th>Category</th><th>Amount</th><th>Note</th><th></th></tr>
+        {% for tx in transactions[:20] %}
+        <tr><td>{{ tx.date }}</td><td>{{ tx.type }}</td><td>{{ tx.category }}</td><td>₹{{ "{:,.2f}".format(tx.amount) }}</td><td>{{ tx.note }}</td>
+        <td><form action="{{ url_for('delete', tx_id=tx.id) }}" method="post"><button class="del" type="submit">✕</button></form></td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </section>
+</main>
+<footer><p>Personal Finance Tracker — data stays in your local SQLite file. Built with Python, Flask, Pandas &amp; Matplotlib.</p></footer>
+</body>
+</html>
